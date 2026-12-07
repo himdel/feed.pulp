@@ -12,18 +12,28 @@ FEED_SOURCES = [
   "https://pulpproject.org/pulp_container/changes/",
   "https://pulpproject.org/pulp_deb/changes/",
   "https://pulpproject.org/pulp_gem/changes/",
+  "https://pulpproject.org/pulp_hugging_face/changes/",
   "https://pulpproject.org/pulp_maven/changes/",
-  "https://pulpproject.org/pulp_ostree/changes/",
+  "https://pulpproject.org/pulp_npm/changes/",
   "https://pulpproject.org/pulp_python/changes/",
   "https://pulpproject.org/pulp_rpm/changes/",
+  "https://pulpproject.org/pulp_rust/changes/",
   "https://pulpproject.org/pulp-operator/changes/",
   "https://pulpproject.org/pulp-cli/changes/",
+  "https://pulpproject.org/pulp-ui/changes/",
 ]
 
 def items
   sections = FEED_SOURCES.map do |source|
     what = source.split('/')[-2]
-    list = Nokogiri::HTML(URI.open(source)) / ".md-content"
+    begin
+      page = URI.open(source)
+    rescue OpenURI::HTTPError, SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError => e
+      # one dead page must not take the other feeds down with it
+      warn "skipping #{source}: #{e.message}"
+      next []
+    end
+    list = Nokogiri::HTML(page) / ".md-content"
 
     # remove all those ¶
     list.search('.headerlink').remove
@@ -81,4 +91,6 @@ def json_feed(items)
   })
 end
 
-puts json_feed(items)
+all = items
+abort "no items from any source" if all.empty?
+puts json_feed(all)
